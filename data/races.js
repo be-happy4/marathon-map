@@ -42,4 +42,8 @@ window.RACES = [
   { city: '合肥', capital: '合肥', date: '2026-11-08', year: 2026, name: '2026合肥马拉松', group: 'Full Marathon', netSec: 10477, paceSec: 248, cnLevel: 'A', tags: ['省会'], videoUrl: 'https://www.bilibili.com/video/BV1Q9Wb6wEtm', videoStatus: 'Done' },
   { city: '长沙', capital: '长沙', date: '2026-11-15', year: 2026, name: '2026长沙马拉松', group: 'Full Marathon', netSec: 10663, paceSec: 253, cnLevel: 'A', tags: ['省会'], videoUrl: 'https://www.bilibili.com/video/BV1YSsW6WEm4', videoStatus: 'Done' },
   { city: '南京', capital: '南京', date: '2026-11-22', year: 2026, name: '2026南京马拉松', group: 'Full Marathon', netSec: 10195, paceSec: 242, cnLevel: 'A', waLevel: 'Elite Label', tags: ['省会'], videoUrl: 'https://www.bilibili.com/video/BV1SwynzqEdg', videoStatus: 'Done' },
+  { city: '', date: '2026-11-29', year: 2026, name: '2026衢州马拉松', group: 'Half Marathon', netSec: 7957, paceSec: 377, cnLevel: 'A', videoStatus: 'No Video' },
+  { city: '澳门', capital: '澳门', date: '2026-12-06', year: 2026, name: '2026澳门马拉松', group: 'Full Marathon', netSec: 12923, paceSec: 306, tags: ['省会'], videoUrl: 'https://www.bilibili.com/video/BV1D2k9zfEWb/', videoStatus: 'Done' },
+  { city: '南宁', capital: '南宁', date: '2026-12-20', year: 2026, name: '2026南宁马拉松', group: 'Full Marathon', netSec: 10186, paceSec: 241, cnLevel: 'A', waLevel: 'Elite Label', tags: ['省会'], videoStatus: 'No Video' },
+  { city: '福州', capital: '福州', date: '2026-12-27', year: 2026, name: '2026福州马拉松', group: 'Full Marathon', netSec: 9989, paceSec: 237, cnLevel: 'A', waLevel: 'Elite Label', tags: ['省会'], videoStatus: 'No Video' },
 ];
