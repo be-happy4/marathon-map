@@ -161,8 +161,51 @@ function raceRows() {
     .sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? 1 : -1));
 }
 
+/* ---------------- 极小区域标注 ----------------
+   澳门特别行政区在底图里只有约 0.07° × 0.10°，主图上约 2×2 像素：填充色看不出，
+   标注字叠在底图（深色主题下黑字落深灰底）上。这类省级行政区不再在主图贴标签，
+   改为原位画一个圆点，引一条细线到旁边空白处写「简称 · 场次 · 最快」。
+   判定按底图包围盒最长边（度）：澳门 0.11°、香港 0.56° 会被纳入，上海 1.26° 不会。 */
+const TINY_MAX_DEG = 1.0;
+// 引线终点相对圆点的像素偏移，往空白海面引；没单独列出的用默认值
+const TINY_LABEL_OFFSET = { 澳门特别行政区: [42, 34] };
+const TINY_DEFAULT_OFFSET = [36, 28];
+
+function geoBounds(feature) {
+  let minLon = Infinity, maxLon = -Infinity, minLat = Infinity, maxLat = -Infinity;
+  (function walk(c) {
+    if (typeof c[0] === 'number') {
+      if (c[0] < minLon) minLon = c[0];
+      if (c[0] > maxLon) maxLon = c[0];
+      if (c[1] < minLat) minLat = c[1];
+      if (c[1] > maxLat) maxLat = c[1];
+      return;
+    }
+    for (const item of c) walk(item);
+  })(feature.geometry.coordinates);
+  return { minLon, maxLon, minLat, maxLat };
+}
+
+let tinyByFull = null;
+function tinyProvinces() {
+  if (tinyByFull) return tinyByFull;
+  tinyByFull = {};
+  for (const f of mainlandGeojson().features) {
+    const name = f.properties && f.properties.name;
+    if (!name) continue;
+    const b = geoBounds(f);
+    if (Math.max(b.maxLon - b.minLon, b.maxLat - b.minLat) >= TINY_MAX_DEG) continue;
+    tinyByFull[name] = {
+      center: [(b.minLon + b.maxLon) / 2, (b.minLat + b.maxLat) / 2],
+      short: shortProvince(name),
+    };
+  }
+  return tinyByFull;
+}
+
 /* ---------------- 渲染 ---------------- */
 let chart = null;
+let tinyState = null;   // 供 georoam / resize 后重画极小区域引线用
 const infoByFull = {};
 
 function cssVar(name, fallback) {
@@ -181,6 +224,7 @@ function render() {
   const { list, unmatched, maxCount } = aggregate();
   const byName = {};
   for (const p of list) byName[p.full] = p;
+  const tiny = tinyProvinces();
 
   const seriesData = list.map((p) => ({ name: p.full, value: p.count }));
 
@@ -229,7 +273,7 @@ function render() {
         color: LABEL_COLOR,
         formatter(p) {
           const info = byName[p.name];
-          if (!info || !p.name) return '';
+          if (!info || !p.name || tiny[p.name]) return '';   // 极小区域走引线标注
           return info.fastestShort
             ? `{n|${info.short}}\n{t|${info.fastestShort}}`
             : `{n|${info.short}}`;
@@ -258,7 +302,56 @@ function render() {
   }
   chart.setOption(option, true);
 
+  tinyState = { list, theme, dark };
+  drawTiny();
+
   drawSummary({ list, unmatched }, { ink, secondary, muted }, raceRows());
+}
+
+/* 极小区域：原位圆点 + 引线 + 文字。文字用页面正文色而不是固定黑，
+   因为引线终点落在空白海面（就是页面底色）上，深浅主题都清楚。 */
+function drawTiny() {
+  if (!chart || !tinyState) return;
+  const { list, theme, dark } = tinyState;
+  const tiny = tinyProvinces();
+  const ink = cssVar('--ink', dark ? '#ffffff' : '#0b0b0b');
+  const line = cssVar('--ink-2', dark ? '#c3c2b7' : '#52514e');
+  const els = [];
+  for (const p of list) {
+    const t = tiny[p.full];
+    if (!t) continue;
+    const px = chart.convertToPixel({ seriesIndex: 0 }, t.center);
+    if (!px || !Number.isFinite(px[0]) || !Number.isFinite(px[1])) continue;
+    const [dx, dy] = TINY_LABEL_OFFSET[p.full] || TINY_DEFAULT_OFFSET;
+    const lx = px[0] + dx, ly = px[1] + dy;
+    const text = `${t.short} · ${p.count}场${p.fastestShort ? ` · ${p.fastestShort}` : ''}`;
+    els.push({
+      type: 'polyline',
+      silent: true,
+      shape: { points: [[px[0], px[1]], [lx, ly]] },
+      style: { stroke: line, lineWidth: 1, fill: 'none', opacity: 0.8 },
+    });
+    els.push({
+      type: 'circle',
+      silent: true,
+      shape: { cx: px[0], cy: px[1], r: 3.5 },
+      style: { fill: theme.steps[bucketIndex(p.count)], stroke: ink, lineWidth: 1.2 },
+    });
+    els.push({
+      type: 'text',
+      silent: true,
+      x: lx + (dx >= 0 ? 2 : -2),
+      y: ly,
+      style: {
+        text,
+        fill: ink,
+        font: '600 11px sans-serif',
+        textAlign: dx >= 0 ? 'left' : 'right',
+        textVerticalAlign: dy >= 0 ? 'top' : 'bottom',
+      },
+    });
+  }
+  chart.setOption({ graphic: els }, { replaceMerge: ['graphic'] });
 }
 
 /* 页面下方的汇总与明细表 */
@@ -324,5 +417,6 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
   document.getElementById('export-png').addEventListener('click', exportImage);
   render();
-  window.addEventListener('resize', () => chart && chart.resize());
+  if (chart) chart.on('georoam', drawTiny);
+  window.addEventListener('resize', () => { if (chart) { chart.resize(); drawTiny(); } });
 });
